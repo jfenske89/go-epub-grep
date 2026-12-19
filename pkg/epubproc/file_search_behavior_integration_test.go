@@ -56,6 +56,38 @@ func textRequest(value string, ignoreCase bool) *SearchRequest {
 	}
 }
 
+// TestSearchRejectsEmptyQuery verifies that an empty text or regex query is an error instead of matching
+// every line of every book.
+func TestSearchRejectsEmptyQuery(t *testing.T) {
+	dir := t.TempDir()
+	mustCreateEPUB(t, dir, "book.epub", "<p>target</p>")
+	fs := NewFileSearch(dir, 2, false)
+	handler := func(result *SearchResult) error { return nil }
+
+	emptyText := &SearchRequest{Query: SearchRequestQuery{Text: &SearchRequestText{Value: ""}}}
+	if err := fs.Search(context.Background(), emptyText, handler); err == nil {
+		t.Error("Expected an error for an empty text query")
+	}
+
+	emptyRegex := &SearchRequest{Query: SearchRequestQuery{Regex: &SearchRequestRegex{Pattern: ""}}}
+	if err := fs.Search(context.Background(), emptyRegex, handler); err == nil {
+		t.Error("Expected an error for an empty regex query")
+	}
+}
+
+// TestSearchRejectsNilArguments verifies that nil arguments are reported as errors instead of panicking.
+func TestSearchRejectsNilArguments(t *testing.T) {
+	fs := NewFileSearch(t.TempDir(), 2, false)
+	handler := func(result *SearchResult) error { return nil }
+
+	if err := fs.Search(context.Background(), nil, handler); err == nil {
+		t.Error("Expected an error for a nil request")
+	}
+	if err := fs.Search(context.Background(), textRequest("target", false), nil); err == nil {
+		t.Error("Expected an error for a nil handler")
+	}
+}
+
 // TestFileSearchCaseSensitivity verifies that IgnoreCase decides whether a different case matches.
 func TestFileSearchCaseSensitivity(t *testing.T) {
 	dir := t.TempDir()

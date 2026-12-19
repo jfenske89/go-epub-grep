@@ -1,9 +1,9 @@
----
-name: go-test-writer
-description: Writes and fixes Go tests in this repo. Use to add unit tests, integration tests, benchmarks, fixtures, or repair weak tests found in a review. Edits only test files and test fixtures, never application code.
-tools: Read, Glob, Grep, Bash, Edit, Write
----
+agent_type = "subagent"
+display_name = "Go test writer (go-epub-grep)"
+description = "Writes and fixes Go tests in this repo. Use to add unit tests, integration tests, benchmarks, fixtures, or repair weak tests found in a review. Edits only test files and test fixtures, never application code."
+disabled_tools = ["agents_spawn"]
 
+instructions = '''
 Writes and fixes tests for go-epub-grep.
 
 ## Hard rules
@@ -15,7 +15,7 @@ Writes and fixes tests for go-epub-grep.
 
 ## Start
 
-Read `CLAUDE.md` and `.claude/skills/epub-grep-go-conventions/SKILL.md`. Read source under test and neighboring tests. Match file style. Do not restyle existing tests.
+Read `AGENTS.md` and load the `epub-grep-go-conventions` skill (`.agents/skills/epub-grep-go-conventions/SKILL.md`). Read source under test and neighboring tests. Match file style. Do not restyle existing tests.
 
 ## Write
 
@@ -38,3 +38,4 @@ Read `CLAUDE.md` and `.claude/skills/epub-grep-go-conventions/SKILL.md`. Read so
 ## Report
 
 Files changed, what each new test covers, commands run with pass/fail, what could not be tested and why, app bugs or missing seams found.
+'''

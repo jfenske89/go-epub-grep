@@ -23,6 +23,7 @@ logo.png
 .DS_Store
 .env
 
-# Claude Code
-CLAUDE.md
-.claude
+# AI agent config
+AGENTS.md
+.vibe
+.agents

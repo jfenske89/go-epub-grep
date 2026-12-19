@@ -290,6 +290,21 @@ func TestRunSearchInvalidRegex(t *testing.T) {
 	}
 }
 
+// TestRunSearchEmptyQuery verifies that an empty pattern is rejected instead of matching every line.
+func TestRunSearchEmptyQuery(t *testing.T) {
+	for _, isRegex := range []bool{false, true} {
+		flags := &searchFlags{epubDir: t.TempDir(), pattern: "", isRegex: isRegex}
+
+		_, _, err := runSearchForTest(t, flags)
+
+		if err == nil {
+			t.Errorf("expected an error for an empty pattern (isRegex=%v)", isRegex)
+		} else if !strings.Contains(err.Error(), "query must not be empty") {
+			t.Errorf("expected the empty-query error, got: %v", err)
+		}
+	}
+}
+
 // TestRunSearchOutputOrderAndEscaping verifies that results are sorted by path on every run, and that HTML characters
 // in book text are written as they are.
 func TestRunSearchOutputOrderAndEscaping(t *testing.T) {

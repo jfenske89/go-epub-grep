@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Agent-facing file. Terse on purpose. Human docs: `README.md`, `docs/`.
 
@@ -8,20 +8,26 @@ Collaborator. Discuss, plan, review, change code, tests, config, docs when devel
 
 - Smallest change that solves task. No unrelated refactor. No unrequested features.
 - Read code and existing tests first. Match style of file.
-- Before saying done: run `task test`, `task lint`, `task vet`. No `task` (`command -v task`): run Go commands directly. Report failures as they are.
-- Touch `go.mod`, `go.sum`, `Taskfile.yml`, lint config, `.claude/` only when task needs it. Say so.
-- Go rules: load skill `epub-grep-go-conventions` (`.claude/skills/epub-grep-go-conventions/SKILL.md`) before writing, reviewing, planning Go. Existing code and this file win over skill.
+- Before saying done: run `task test`, `task lint`, `task vet`. No `task` (`command -v task`): run Go commands directly.
+  Report failures as they are.
+- Touch `go.mod`, `go.sum`, `Taskfile.yml`, lint config, `.vibe/`, `.agents/` only when task needs it. Say so.
+- Go rules: load skill `epub-grep-go-conventions` (`.agents/skills/epub-grep-go-conventions/SKILL.md`) before writing,
+  reviewing, planning Go. Existing code and this file win over skill.
 - Ambiguous task: ask before proceeding.
 
 ## Git rules
 
-- Stage, commit, push only when developer asks. One ask covers that one action only. Earlier approval never carries over.
+- Stage, commit, push only when developer asks. One ask covers that one action only. Earlier approval never carries
+  over.
 - Never force push, never `--no-verify`, never rewrite history unless developer explicitly asks.
 - No pull requests unless asked.
 - Read-only git (`status`, `diff`, `log`, `show`) always fine.
-- `.claude/settings.json` enforces these with permission prompts. Never edit it to get around them.
+- `.vibe/config.toml` and `.vibe/hooks.toml` enforce these with permission prompts and denies. Never edit them to get
+  around them.
 
-## Agents (`.claude/agents/`)
+## Agents (`.vibe/agents/`)
+
+Custom subagents (TOML). The main agent spawns them with the agents tool; users cannot select them directly.
 
 - `go-review-sec`: read-only security and robustness review
 - `go-review-perf`: read-only concurrency and performance review, benchmark-backed
@@ -33,7 +39,8 @@ Review agents never edit files. Report is advice. Fix findings only when develop
 
 ## Project
 
-ePub text search tool. Finds quotes, passages, terms across ePub library. Built for embedding in self-hosted library apps.
+ePub text search tool. Finds quotes, passages, terms across ePub library. Built for embedding in self-hosted library
+apps.
 
 Stack: Go 1.27+, Cobra, zerolog, sourcegraph/conc, golang.org/x/net/html, Task, golangci-lint v2, gofumpt.
 
@@ -74,4 +81,5 @@ go test ./pkg/epubproc/ -run Integration  # integration tests
 ## Docs
 
 - Code comments explain why, not what. Keep type and function godoc. No field or line comments that restate names.
-- Rules below apply to `README.md` and `docs/` only: simple English, short paragraphs, bullets, consistent headings, no idioms. Readers may be new developers or non-native English speakers.
+- Rules below apply to `README.md` and `docs/` only: simple English, short paragraphs, bullets, consistent headings, no
+  idioms. Readers may be new developers or non-native English speakers.

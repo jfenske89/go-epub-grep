@@ -55,6 +55,12 @@ func NewFileSearch(epubDir string, maxThreads int, extractMetadata bool) FileSea
 // cancelled or reached its deadline. A file that cannot be read is logged and skipped, so one damaged book does not
 // stop the search.
 func (s *fileSearchImpl) Search(ctx context.Context, request *SearchRequest, handler ResultHandler) error {
+	if request == nil {
+		return errors.New("request must not be nil")
+	}
+	if handler == nil {
+		return errors.New("handler must not be nil")
+	}
 	if request.Context < 0 {
 		return fmt.Errorf("context must not be negative: %d", request.Context)
 	}
@@ -251,6 +257,11 @@ func compilePattern(query SearchRequestQuery) (*regexp.Regexp, error) {
 		}
 	default:
 		return nil, errors.New("text configuration is required when Regex is empty")
+	}
+
+	if userValue == "" {
+		// an empty pattern matches every line, which turns a mistake into a dump of the whole library
+		return nil, errors.New("query must not be empty")
 	}
 
 	compiled, err := regexp.Compile(pattern)

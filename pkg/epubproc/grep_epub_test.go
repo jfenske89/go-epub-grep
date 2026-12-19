@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"errors"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -275,6 +276,89 @@ func TestGrepInEpubErrors(t *testing.T) {
 			t.Errorf("Expected context.DeadlineExceeded, got: %v", err)
 		}
 	})
+}
+
+// TestGrepInEpubCorruptEntries verifies that an entry that cannot be opened or read fails the whole book
+// instead of returning the matches found before it, which would look like complete results.
+func TestGrepInEpubCorruptEntries(t *testing.T) {
+	goodData := []byte("target in the good chapter\n")
+
+	tests := []struct {
+		name        string
+		header      zip.FileHeader
+		wantErrPart string
+	}{
+		{
+			// open fails because no decompressor is registered for this method
+			name: "entry cannot be opened",
+			header: zip.FileHeader{
+				Name:               "chapter2.txt",
+				Method:             99,
+				CompressedSize64:   uint64(len(goodData)),
+				UncompressedSize64: uint64(len(goodData)),
+			},
+			wantErrPart: "cannot open entry",
+		},
+		{
+			// open works, but reading to the end fails the checksum
+			name: "entry fails its checksum when read",
+			header: zip.FileHeader{
+				Name:               "chapter2.txt",
+				Method:             zip.Store,
+				CRC32:              crc32.ChecksumIEEE(goodData) + 1,
+				CompressedSize64:   uint64(len(goodData)),
+				UncompressedSize64: uint64(len(goodData)),
+			},
+			wantErrPart: "checksum",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			epubPath := filepath.Join(t.TempDir(), "corrupt.epub")
+
+			zipFile, err := os.Create(epubPath)
+			if err != nil {
+				t.Fatalf("Failed to create epub: %v", err)
+			}
+			writer := zip.NewWriter(zipFile)
+
+			good, err := writer.Create("chapter1.txt")
+			if err != nil {
+				t.Fatalf("Failed to create good entry: %v", err)
+			}
+			if _, err := good.Write(goodData); err != nil {
+				t.Fatalf("Failed to write good entry: %v", err)
+			}
+
+			header := test.header
+			hostile, err := writer.CreateRaw(&header)
+			if err != nil {
+				t.Fatalf("Failed to create hostile entry: %v", err)
+			}
+			if _, err := hostile.Write(goodData); err != nil {
+				t.Fatalf("Failed to write hostile entry: %v", err)
+			}
+
+			if err := writer.Close(); err != nil {
+				t.Fatalf("Failed to close zip writer: %v", err)
+			}
+			if err := zipFile.Close(); err != nil {
+				t.Fatalf("Failed to close epub file: %v", err)
+			}
+
+			matches, err := grepInEpub(context.Background(), epubPath, regexp.MustCompile("target"), 0)
+			if err == nil {
+				t.Fatal("Expected the corrupt entry to fail the whole book")
+			}
+			if !strings.Contains(err.Error(), test.wantErrPart) {
+				t.Errorf("Expected error to mention %q, got: %v", test.wantErrPart, err)
+			}
+			if len(matches) != 0 {
+				t.Errorf("Expected no partial matches, got %+v", matches)
+			}
+		})
+	}
 }
 
 // TestGrepInEpubChapterMetadata tests chapter name enrichment via toc.ncx parsing.

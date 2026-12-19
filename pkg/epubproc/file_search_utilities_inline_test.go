@@ -68,8 +68,11 @@ func TestScanHTMLFileInlineTags(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			matches := scanHTMLFile(context.Background(), strings.NewReader(test.html),
+			matches, err := scanHTMLFile(context.Background(), strings.NewReader(test.html),
 				regexp.MustCompile(test.pattern), "chapter.html", 0)
+			if err != nil {
+				t.Fatalf("Unexpected scan error: %v", err)
+			}
 
 			if test.wantLine == "" {
 				if len(matches) != 0 {
@@ -210,7 +213,10 @@ func TestScanHTMLFileIgnoresCode(t *testing.T) {
 		t.Run(test.pattern, func(t *testing.T) {
 			t.Parallel()
 
-			matches := scanHTMLFile(context.Background(), strings.NewReader(page), regexp.MustCompile(test.pattern), "page.html", 0)
+			matches, err := scanHTMLFile(context.Background(), strings.NewReader(page), regexp.MustCompile(test.pattern), "page.html", 0)
+			if err != nil {
+				t.Fatalf("Unexpected scan error: %v", err)
+			}
 
 			if len(matches) != test.want {
 				t.Errorf("Expected %d matches for %q, got %+v", test.want, test.pattern, matches)

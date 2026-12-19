@@ -14,7 +14,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader("")
 		pattern, _ := regexp.Compile("test")
 
-		matches := scanTextFile(reader, pattern, "empty.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "empty.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 0 {
 			t.Errorf("Expected 0 matches for empty content, got %d", len(matches))
@@ -26,7 +29,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader("a")
 		pattern, _ := regexp.Compile("a")
 
-		matches := scanTextFile(reader, pattern, "single.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "single.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match for single character, got %d", len(matches))
@@ -40,7 +46,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(longLine)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "long.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "long.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match for very long line, got %d", len(matches))
@@ -61,7 +70,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "many.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "many.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// every 100th line has "target"
 		expectedMatches := 100
@@ -76,7 +88,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("🎯")
 
-		matches := scanTextFile(reader, pattern, "unicode.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "unicode.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match for Unicode content, got %d", len(matches))
@@ -92,7 +107,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader("only line with target")
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "single.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "single.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match, got %d", len(matches))
@@ -110,7 +128,10 @@ func TestScanTextFileEdgeCases(t *testing.T) {
 		pattern, _ := regexp.Compile("target")
 
 		// context larger than content
-		matches := scanTextFile(reader, pattern, "small.txt", 10)
+		matches, err := scanTextFile(reader, pattern, "small.txt", 10)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match, got %d", len(matches))
@@ -133,7 +154,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader("")
 		pattern, _ := regexp.Compile("test")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "empty.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "empty.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 0 {
 			t.Errorf("Expected 0 matches for empty HTML, got %d", len(matches))
@@ -146,7 +170,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(html)
 		pattern, _ := regexp.Compile("test")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "tags.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "tags.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 0 {
 			t.Errorf("Expected 0 matches for tags-only HTML, got %d", len(matches))
@@ -172,7 +199,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(html.String())
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "nested.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "nested.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match for deeply nested HTML, got %d", len(matches))
 		}
@@ -184,7 +214,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(malformed)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "malformed.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "malformed.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// should still find the content despite malformed structure
 		if len(matches) != 1 {
@@ -198,7 +231,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(html)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "entities.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "entities.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match with HTML entities, got %d", len(matches))
@@ -217,7 +253,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(html)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "mixed.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "mixed.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// should find 2 matches, one in each block-level element
 		if len(matches) != 2 {
@@ -232,7 +271,10 @@ func TestScanHTMLFileEdgeCases(t *testing.T) {
 		reader := strings.NewReader(html)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "whitespace.html", 0)
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "whitespace.html", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match with whitespace normalization, got %d", len(matches))
@@ -256,7 +298,10 @@ func TestRegexPatternEdgeCases(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("")
 
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// empty pattern matches every line
 		if len(matches) != 3 {
@@ -270,7 +315,10 @@ func TestRegexPatternEdgeCases(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile(`\btarget\b`)
 
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// should match only the exact word "target", not "targeting" or "targets"
 		if len(matches) != 1 {
@@ -284,7 +332,10 @@ func TestRegexPatternEdgeCases(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile(`\p{L}+é`)
 
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// should match words ending with é
 		if len(matches) != 1 {
@@ -300,7 +351,10 @@ func TestRegexPatternEdgeCases(t *testing.T) {
 		// regex to match phone numbers
 		pattern, _ := regexp.Compile(`\+\d{1,3}-\d{3}-\d{3}-\d{4}`)
 
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match for complex pattern, got %d", len(matches))
@@ -321,9 +375,12 @@ func TestPerformanceEdgeCases(t *testing.T) {
 		reader := strings.NewReader(longLine)
 		pattern := regexp.MustCompile("target")
 
-		matches := scanTextFile(reader, pattern, "huge.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "huge.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
-		// 200 KB is under the 256 KB scanner limit, so the line must be found
+		// 200 KB is far under the entry size limit, so the line must be found
 		if len(matches) != 1 {
 			t.Fatalf("Expected exactly 1 match for a line under the scanner limit, got %d", len(matches))
 		}
@@ -332,24 +389,31 @@ func TestPerformanceEdgeCases(t *testing.T) {
 		}
 	})
 
-	// a line over the 256 KB scanner limit cannot be read, so the scan stops there. The line itself gives no match,
-	// but matches found before it are kept.
+	// a line over the scanner's token limit fails the scan with an error instead of returning the matches found
+	// before it, which would look like complete results. The limit is shrunk for the test.
 	t.Run("LineOverScannerLimit", func(t *testing.T) {
+		withLimits(t, entryLimits{xml: 1 << 20, content: 1024, total: 1 << 20})
 		longLine := strings.Repeat("x", 200*1024) + "target" + strings.Repeat("y", 200*1024)
 		pattern := regexp.MustCompile("target")
 
 		for _, contextLines := range []int{0, 1} {
-			matches := scanTextFile(strings.NewReader(longLine), pattern, "huge.txt", contextLines)
+			matches, err := scanTextFile(strings.NewReader(longLine), pattern, "huge.txt", contextLines)
 
+			if err == nil {
+				t.Fatalf("context %d: expected an error for a line over the limit", contextLines)
+			}
 			if len(matches) != 0 {
-				t.Errorf("context %d: expected no match for a line over the limit, got %d", contextLines, len(matches))
+				t.Errorf("context %d: expected no partial matches, got %d", contextLines, len(matches))
 			}
 
 			withEarlier := "target before the long line\n" + longLine
-			matches = scanTextFile(strings.NewReader(withEarlier), pattern, "huge.txt", contextLines)
+			matches, err = scanTextFile(strings.NewReader(withEarlier), pattern, "huge.txt", contextLines)
 
-			if len(matches) != 1 || !strings.Contains(matches[0].Line, "target before the long line") {
-				t.Errorf("context %d: expected the match before the long line to be kept, got %+v", contextLines, matches)
+			if err == nil {
+				t.Fatalf("context %d: expected an error for a line over the limit", contextLines)
+			}
+			if len(matches) != 0 {
+				t.Errorf("context %d: expected no partial matches, got %+v", contextLines, matches)
 			}
 		}
 	})
@@ -365,7 +429,10 @@ func TestPerformanceEdgeCases(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "many.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "many.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// should find the line (which contains many matches of the pattern)
 		if len(matches) != 1 {
@@ -383,7 +450,10 @@ func TestSpecialCharacterHandling(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("👋")
 
-		matches := scanTextFile(reader, pattern, "unicode.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "unicode.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match for Unicode emoji, got %d", len(matches))
 		}
@@ -396,7 +466,10 @@ func TestSpecialCharacterHandling(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "control.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "control.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match with control characters, got %d", len(matches))
 		}
@@ -409,7 +482,10 @@ func TestSpecialCharacterHandling(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "mixed.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "mixed.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match with mixed line endings, got %d", len(matches))
 		}
@@ -424,7 +500,10 @@ func TestContextBoundaryConditions(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "first.txt", 2)
+		matches, err := scanTextFile(reader, pattern, "first.txt", 2)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match, got %d", len(matches))
@@ -445,7 +524,10 @@ func TestContextBoundaryConditions(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "last.txt", 2)
+		matches, err := scanTextFile(reader, pattern, "last.txt", 2)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 {
 			t.Errorf("Expected 1 match, got %d", len(matches))
@@ -466,7 +548,10 @@ func TestContextBoundaryConditions(t *testing.T) {
 		reader := strings.NewReader(content)
 		pattern, _ := regexp.Compile("target")
 
-		matches := scanTextFile(reader, pattern, "adjacent.txt", 1)
+		matches, err := scanTextFile(reader, pattern, "adjacent.txt", 1)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		// overlapping context windows should merge into a single match
 		if len(matches) != 1 {

@@ -58,7 +58,10 @@ func BenchmarkScanTextFile_Small(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -74,7 +77,10 @@ func BenchmarkScanTextFile_Medium(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -90,7 +96,10 @@ func BenchmarkScanTextFile_Large(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanTextFile(reader, pattern, "test.txt", 0)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -106,7 +115,10 @@ func BenchmarkScanTextFile_WithContext(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanTextFile(reader, pattern, "test.txt", 2)
+		matches, err := scanTextFile(reader, pattern, "test.txt", 2)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -123,7 +135,10 @@ func BenchmarkScanHTMLFile_Small(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -140,7 +155,10 @@ func BenchmarkScanHTMLFile_Medium(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -157,7 +175,10 @@ func BenchmarkScanHTMLFile_Large(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -174,7 +195,10 @@ func BenchmarkScanHTMLFile_WithContext(b *testing.B) {
 
 	for b.Loop() {
 		reader := strings.NewReader(content)
-		matches := scanHTMLFile(ctx, reader, pattern, "test.html", 2)
+		matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 2)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if len(matches) == 0 {
 			b.Fatal("Expected matches but got none")
 		}
@@ -194,7 +218,10 @@ func BenchmarkConcurrentTextScanning(b *testing.B) {
 		for range numWorkers {
 			wg.Go(func() {
 				reader := strings.NewReader(content)
-				matches := scanTextFile(reader, pattern, "test.txt", 0)
+				matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+				if err != nil {
+					b.Fatal(err)
+				}
 				if len(matches) == 0 {
 					b.Error("Expected matches but got none")
 				}
@@ -219,7 +246,10 @@ func BenchmarkConcurrentHTMLScanning(b *testing.B) {
 		for range numWorkers {
 			wg.Go(func() {
 				reader := strings.NewReader(content)
-				matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+				matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+				if err != nil {
+					b.Fatal(err)
+				}
 				if len(matches) == 0 {
 					b.Error("Expected matches but got none")
 				}
@@ -241,7 +271,10 @@ func BenchmarkRegexVsTextSearch(b *testing.B) {
 
 		for b.Loop() {
 			reader := strings.NewReader(content)
-			matches := scanTextFile(reader, pattern, "test.txt", 0)
+			matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+			if err != nil {
+				b.Fatal(err)
+			}
 			if len(matches) == 0 {
 				b.Fatal("Expected matches but got none")
 			}
@@ -255,7 +288,10 @@ func BenchmarkRegexVsTextSearch(b *testing.B) {
 
 		for b.Loop() {
 			reader := strings.NewReader(content)
-			matches := scanTextFile(reader, pattern, "test.txt", 0)
+			matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+			if err != nil {
+				b.Fatal(err)
+			}
 			if len(matches) == 0 {
 				b.Fatal("Expected matches but got none")
 			}
@@ -269,7 +305,10 @@ func BenchmarkRegexVsTextSearch(b *testing.B) {
 
 		for b.Loop() {
 			reader := strings.NewReader(content)
-			matches := scanTextFile(reader, pattern, "test.txt", 0)
+			matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+			if err != nil {
+				b.Fatal(err)
+			}
 			if len(matches) == 0 {
 				b.Fatal("Expected matches but got none")
 			}
@@ -288,7 +327,10 @@ func BenchmarkPoolEffectiveness(b *testing.B) {
 
 		for b.Loop() {
 			reader := strings.NewReader(content)
-			matches := scanTextFile(reader, pattern, "test.txt", 0)
+			matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+			if err != nil {
+				b.Fatal(err)
+			}
 			if len(matches) == 0 {
 				b.Fatal("Expected matches but got none")
 			}
@@ -322,7 +364,10 @@ func BenchmarkMemoryUsage(b *testing.B) {
 
 			for b.Loop() {
 				reader := strings.NewReader(content)
-				matches := scanTextFile(reader, pattern, "test.txt", 0)
+				matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+				if err != nil {
+					b.Fatal(err)
+				}
 				if len(matches) == 0 {
 					b.Fatal("Expected matches but got none")
 				}
@@ -346,7 +391,10 @@ func BenchmarkMemoryUsage(b *testing.B) {
 
 			for b.Loop() {
 				reader := strings.NewReader(content)
-				matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+				matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+				if err != nil {
+					b.Fatal(err)
+				}
 				if len(matches) == 0 {
 					b.Fatal("Expected matches but got none")
 				}
@@ -376,7 +424,10 @@ func BenchmarkHighConcurrency(b *testing.B) {
 				for range concurrency {
 					wg.Go(func() {
 						reader := strings.NewReader(content)
-						matches := scanTextFile(reader, pattern, "test.txt", 0)
+						matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+						if err != nil {
+							b.Fatal(err)
+						}
 						if len(matches) == 0 {
 							b.Error("Expected matches but got none")
 						}
