@@ -5,7 +5,7 @@ description: Go conventions for go-epub-grep (cmd/epub-search, pkg/epubproc). Lo
 
 # Go conventions: go-epub-grep
 
-Precedence: existing code, `.golangci.yml`, `Taskfile.yml`, `CLAUDE.md` > this file > general Go practice. Never "fix" existing convention to match this file.
+Precedence: existing code, `.golangci.yml`, `Taskfile.yml`, `AGENTS.md` > this file > general Go practice. Never "fix" existing convention to match this file.
 
 ## Repo overrides
 

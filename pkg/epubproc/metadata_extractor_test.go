@@ -3,6 +3,7 @@ package epubproc
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -431,6 +432,85 @@ func TestProcessFileErrors(t *testing.T) {
 	})
 }
 
+// TestProcessFileOPFPathVariants tests that ProcessFile finds the OPF when the full-path in container.xml is not
+// clean, and still fails when it names a file that is not in the archive.
+func TestProcessFileOPFPathVariants(t *testing.T) {
+	// createEPUB builds an epub whose container.xml declares fullPath while the OPF entry is always
+	// OEBPS/content.opf.
+	createEPUB := func(t *testing.T, fullPath string) string {
+		t.Helper()
+		epubPath := filepath.Join(t.TempDir(), "book.epub")
+
+		zipFile, err := os.Create(epubPath)
+		if err != nil {
+			t.Fatalf("Failed to create epub: %v", err)
+		}
+		defer zipFile.Close()
+
+		writer := zip.NewWriter(zipFile)
+		defer writer.Close()
+
+		containerFile, err := writer.Create("META-INF/container.xml")
+		if err != nil {
+			t.Fatalf("Failed to create container.xml: %v", err)
+		}
+		fmt.Fprintf(containerFile, `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="%s" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`, fullPath)
+
+		opfFile, err := writer.Create("OEBPS/content.opf")
+		if err != nil {
+			t.Fatalf("Failed to create OPF: %v", err)
+		}
+		opfFile.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uuid_id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Path Test Book</dc:title>
+  </metadata>
+</package>`))
+
+		return epubPath
+	}
+
+	extractor := NewMetadataExtractor(1)
+	ctx := context.Background()
+
+	tests := []struct {
+		name     string
+		fullPath string
+		wantErr  bool
+	}{
+		{name: "clean path", fullPath: "OEBPS/content.opf"},
+		{name: "dot prefix", fullPath: "./OEBPS/content.opf"},
+		{name: "dot dot segment", fullPath: "OEBPS/../OEBPS/content.opf"},
+		{name: "backslashes", fullPath: `OEBPS\content.opf`},
+		{name: "path not in archive", fullPath: "OEBPS/missing.opf", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			epubPath := createEPUB(t, tt.fullPath)
+
+			metadata, err := extractor.ProcessFile(ctx, epubPath)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("Expected error for OPF path that is not in the archive")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ProcessFile failed for full-path %q: %v", tt.fullPath, err)
+			}
+			if metadata.Title != "Path Test Book" {
+				t.Errorf("Expected title 'Path Test Book', got: %q", metadata.Title)
+			}
+		})
+	}
+}
+
 // TestProcessDirectory tests batch directory processing
 func TestProcessDirectory(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "metadata_dir_test_*")
@@ -526,7 +606,7 @@ func TestProcessDirectory(t *testing.T) {
 
 	// test handler error propagation
 	t.Run("HandlerError", func(t *testing.T) {
-		expectedError := fmt.Errorf("handler error")
+		expectedError := errors.New("handler error")
 		count := 0
 		var countMutex sync.Mutex
 
@@ -543,10 +623,11 @@ func TestProcessDirectory(t *testing.T) {
 			return nil
 		})
 
-		if err == nil {
-			t.Error("Expected handler error to be propagated")
-		} else if !strings.Contains(err.Error(), expectedError.Error()) {
-			t.Errorf("Expected error to contain '%s', got: %v", expectedError.Error(), err)
+		if !errors.Is(err, expectedError) {
+			t.Errorf("Expected handler error to be propagated, got: %v", err)
+		}
+		if errors.Is(err, context.Canceled) {
+			t.Errorf("Handler error must not be joined with context.Canceled, got: %v", err)
 		}
 	})
 
@@ -560,10 +641,16 @@ func TestProcessDirectory(t *testing.T) {
 			return nil
 		})
 
-		if err == nil {
-			t.Error("Expected context cancellation error")
-		} else if err != context.Canceled && !strings.Contains(err.Error(), "context canceled") {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("Expected context cancellation error, got: %v", err)
+		}
+	})
+
+	// test with nil handler
+	t.Run("NilHandler", func(t *testing.T) {
+		err := extractor.ProcessDirectory(ctx, tempDir, nil)
+		if err == nil {
+			t.Error("Expected error for nil handler")
 		}
 	})
 

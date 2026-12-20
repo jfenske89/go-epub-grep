@@ -95,22 +95,21 @@ func grepInEpub(ctx context.Context, epubPath string, pattern *regexp.Regexp, co
 
 		rc, err := f.Open()
 		if err != nil {
-			log.Warn().Err(err).
-				Str("file", f.Name).
-				Str("epub", epubPath).
-				Msg("failed to open file in epub")
-			continue
+			// an entry that cannot be opened fails the whole book: skipping it would return results that
+			// look complete
+			return nil, fmt.Errorf("epub '%s': cannot open entry '%s': %w", epubPath, f.Name, err)
 		}
 
 		// the declared size was checked above, so this cap only matters if the zip reader ever stops enforcing it
 		reader := newLimitedReader(rc, limits.content)
 
 		var fileMatches []Match
+		var scanErr error
 		switch kind {
 		case fileTypeText:
-			fileMatches = scanTextFile(reader, pattern, f.Name, contextLines)
+			fileMatches, scanErr = scanTextFile(reader, pattern, f.Name, contextLines)
 		case fileTypeHTML:
-			fileMatches = scanHTMLFile(ctx, reader, pattern, f.Name, contextLines)
+			fileMatches, scanErr = scanHTMLFile(ctx, reader, pattern, f.Name, contextLines)
 		}
 
 		// close the file immediately after processing
@@ -120,10 +119,14 @@ func grepInEpub(ctx context.Context, epubPath string, pattern *regexp.Regexp, co
 				Msg("failed to close file in epub")
 		}
 
+		if scanErr != nil {
+			return nil, fmt.Errorf("epub '%s': %w", epubPath, scanErr)
+		}
+
 		matches = append(matches, fileMatches...)
 	}
 
-	// scanHTMLFile stops quietly when the context ends, so a cancelled scan would look like "no matches"
+	// backstop: a cancelled scan must not look like "no matches", even if a scan path ever returns quietly
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -224,8 +227,9 @@ func processContentOPF(f *zip.File, fileToChapter map[string]string) {
 	})
 }
 
-// scanTextFile scans a plain text file for pattern matches.
-func scanTextFile(r io.Reader, pattern *regexp.Regexp, fileName string, contextLines int) []Match {
+// scanTextFile scans a plain text file for pattern matches. A read error, including a line over the scanner's
+// token limit, is returned as an error: partial matches would look like complete results.
+func scanTextFile(r io.Reader, pattern *regexp.Regexp, fileName string, contextLines int) ([]Match, error) {
 	// the pool's New function only creates *pooledScanner, so this assertion cannot fail
 	pooledSc := scannerPool.Get().(*pooledScanner)
 	defer pooledSc.release()
@@ -236,21 +240,22 @@ func scanTextFile(r io.Reader, pattern *regexp.Regexp, fileName string, contextL
 	if contextLines == 0 {
 		matches := make([]Match, 0, 16) // pre-allocate for expected matches
 		for scanner.Scan() {
-			line := scanner.Text()
-			if pattern.MatchString(line) {
+			// Bytes avoids a string allocation for every line; only matching lines are converted.
+			// The byte slice is only valid until the next Scan, which is fine inside the loop.
+			line := scanner.Bytes()
+			if pattern.Match(line) {
 				match := Match{
-					Line:     strings.TrimSpace(line),
+					Line:     strings.TrimSpace(string(line)),
 					FileName: fileName,
 				}
 				matches = append(matches, match)
 			}
 		}
 
-		// a line over the scanner limit stops the scan, but the matches found before it are still valid
 		if err := scanner.Err(); err != nil {
-			log.Error().Err(err).Str("file", fileName).Msg("error scanning text file, returning matches found so far")
+			return nil, fmt.Errorf("scan text file '%s': %w", fileName, err)
 		}
-		return matches
+		return matches, nil
 	}
 
 	lines := make([]string, 0, 512)    // pre-allocate for ~512 lines (reduces reallocations)
@@ -267,25 +272,44 @@ func scanTextFile(r io.Reader, pattern *regexp.Regexp, fileName string, contextL
 	}
 
 	if err := scanner.Err(); err != nil {
-		log.Error().Err(err).Str("file", fileName).Msg("error scanning text file, returning matches found so far")
+		return nil, fmt.Errorf("scan text file '%s': %w", fileName, err)
 	}
 
-	return createContextMatches(matchedLines, lines, fileName, contextLines)
+	return createContextMatches(matchedLines, lines, fileName, contextLines), nil
 }
 
-// scanHTMLFile extracts text content from HTML and searches for pattern matches.
-func scanHTMLFile(ctx context.Context, r io.Reader, pattern *regexp.Regexp, fileName string, contextLines int) []Match {
+// scanHTMLFile extracts text content from HTML and searches for pattern matches. A tokenizer error that is not
+// io.EOF, such as a damaged zip entry that fails halfway, is returned as an error: partial matches would look
+// like complete results. An ended context is returned as its error.
+func scanHTMLFile(ctx context.Context, r io.Reader, pattern *regexp.Regexp, fileName string, contextLines int) ([]Match, error) {
 	tokenizer := html.NewTokenizer(r)
-	textLines := make([]string, 0, 256) // pre-allocate for ~256 lines (typical HTML file)
 	var currentLine strings.Builder
 	currentLine.Grow(512) // pre-allocate for typical line length
+
+	// Without context lines, each flushed line is matched and emitted immediately, so the file's text is
+	// never held in memory. With context lines, lines are collected and matched after the token loop,
+	// because a match needs its neighbours.
+	var textLines []string
+	var matches []Match
+	if contextLines == 0 {
+		matches = make([]Match, 0, 16)
+	} else {
+		textLines = make([]string, 0, 256) // pre-allocate for ~256 lines (typical HTML file)
+	}
 
 	flushLine := func() {
 		// normalize whitespace by splitting on fields and rejoining with single spaces
 		// this correctly handles text from multiple tags and removes extra whitespace
 		line := strings.Join(strings.Fields(currentLine.String()), " ")
 		if line != "" {
-			textLines = append(textLines, line)
+			if contextLines == 0 {
+				if pattern.MatchString(line) {
+					// TrimSpace mirrors what createContextMatches does, so the output is identical
+					matches = append(matches, Match{Line: strings.TrimSpace(line), FileName: fileName})
+				}
+			} else {
+				textLines = append(textLines, line)
+			}
 		}
 		currentLine.Reset()
 	}
@@ -299,7 +323,7 @@ func scanHTMLFile(ctx context.Context, r io.Reader, pattern *regexp.Regexp, file
 		if tokenCount%100 == 0 {
 			select {
 			case <-ctx.Done():
-				return nil
+				return nil, ctx.Err()
 			default:
 			}
 		}
@@ -309,7 +333,7 @@ func scanHTMLFile(ctx context.Context, r io.Reader, pattern *regexp.Regexp, file
 		if tt == html.ErrorToken {
 			// io.EOF is expected at the end of the file.
 			if !errors.Is(tokenizer.Err(), io.EOF) {
-				log.Error().Err(tokenizer.Err()).Str("file", fileName).Msg("error tokenizing html")
+				return nil, fmt.Errorf("tokenize html file '%s': %w", fileName, tokenizer.Err())
 			}
 			break
 		}
@@ -342,6 +366,10 @@ func scanHTMLFile(ctx context.Context, r io.Reader, pattern *regexp.Regexp, file
 	// flush remaining text after the last tag
 	flushLine()
 
+	if contextLines == 0 {
+		return matches, nil
+	}
+
 	var matchedLines []int
 	for i, line := range textLines {
 		if pattern.MatchString(line) {
@@ -349,7 +377,7 @@ func scanHTMLFile(ctx context.Context, r io.Reader, pattern *regexp.Regexp, file
 		}
 	}
 
-	return createContextMatches(matchedLines, textLines, fileName, contextLines)
+	return createContextMatches(matchedLines, textLines, fileName, contextLines), nil
 }
 
 // createContextMatches compiles matches with context lines, merging overlapping context windows.

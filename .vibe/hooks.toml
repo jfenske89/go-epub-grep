@@ -1,0 +1,8 @@
+[[hooks]]
+name = "guard-git"
+type = "pre_tool"
+match = "re:bash|process_start"
+strict = true
+timeout = 10.0
+description = "Deny force-push, --no-verify, and git reset --hard in any argument position (repo git rules)"
+command = "python3 .vibe/hooks/guard_git.py"

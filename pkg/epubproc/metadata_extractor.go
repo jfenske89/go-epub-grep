@@ -4,9 +4,11 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -56,7 +58,13 @@ func NewMetadataExtractor(maxThreads int) MetadataExtractor {
 
 // ProcessDirectory recursively processes epub files in a directory and extracts their metadata.
 func (m *metadataExtractorImpl) ProcessDirectory(ctx context.Context, epubDir string, handler MetadataHandler) error {
-	p := pool.New().WithContext(ctx).WithCancelOnError()
+	if handler == nil {
+		return errors.New("handler must not be nil")
+	}
+
+	// WithFirstError keeps a handler error the only error returned: the pool records it before cancelling the
+	// context, so the context.Canceled errors that the other tasks return afterwards are dropped.
+	p := pool.New().WithContext(ctx).WithCancelOnError().WithFirstError()
 	paths := make(chan string)
 
 	// track file counts for better error context
@@ -161,11 +169,13 @@ func (m *metadataExtractorImpl) ProcessFile(ctx context.Context, epubPath string
 		return nil, fmt.Errorf("failed to find opf path in %s: %w", epubPath, err)
 	}
 
+	// The full-path from container.xml may be unclean ("./OEBPS/content.opf", "a/../b", backslashes), while zip
+	// entry names always use forward slashes. Clean and normalize both sides before comparing. path, not
+	// filepath, because zip entry names are slash-separated on every OS.
+	wantOPFPath := path.Clean(strings.ReplaceAll(opfPath, `\`, "/"))
 	var opfFile *zip.File
 	for _, f := range r.File {
-		// OPF path may be relative to the root of the zip archive
-		// need to handle cases where the path in container.xml is not clean.
-		if f.Name == opfPath {
+		if path.Clean(strings.ReplaceAll(f.Name, `\`, "/")) == wantOPFPath {
 			opfFile = f
 			break
 		}

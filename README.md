@@ -246,21 +246,23 @@ This project follows Go best practices and emphasizes:
 
 ## AI Use Disclaimer
 
-This project uses [Claude Code](https://claude.com/claude-code), an AI coding assistant, to help with development.
+This project is developed with the help of an AI coding agent.
 
 How it is used:
 
-- Claude helps with planning, code review, tests, documentation, and code changes when the maintainer asks for them.
+- The agent helps with planning, code review, tests, documentation, and code changes when the maintainer asks for them.
 - The maintainer reviews and is responsible for all changes. AI output is not trusted without review, tests, and
   linting.
-- Claude stages, commits, and pushes only when the maintainer asks. It never force pushes or rewrites history on its own.
-- Read-only review agents check security, performance, Go conventions, and test quality. They report findings and do
-  not edit files.
+- The agent stages, commits, and pushes only when the maintainer asks. It never force pushes or rewrites history on its
+  own.
+- Read-only review agents check security, performance, Go conventions, and test quality. They report findings and do not
+  edit files.
 - A separate test-writing agent edits only test files and test fixtures.
 
 The rules for these tools are public in the repository:
 
-- [`CLAUDE.md`](./CLAUDE.md): project instructions for the assistant
-- [`.claude/`](./.claude/): agents, the Go conventions skill, and permission settings
+- [`AGENTS.md`](./AGENTS.md): project instructions for the agent
+- [`.vibe/`](./.vibe/): agent permissions, hooks, and subagent definitions
+- [`.agents/skills/`](./.agents/skills/): the Go conventions skill
 
 AI tools can make mistakes. If you find a bug or a problem in the code, please open an issue.

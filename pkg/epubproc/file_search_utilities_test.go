@@ -23,7 +23,10 @@ func TestScanTextFileWithPool(t *testing.T) {
 	}
 
 	// test without context
-	matches := scanTextFile(reader, pattern, "test.txt", 0)
+	matches, err := scanTextFile(reader, pattern, "test.txt", 0)
+	if err != nil {
+		t.Fatalf("Unexpected scan error: %v", err)
+	}
 
 	// verify we found the expected matches
 	expectedMatches := 2
@@ -59,7 +62,10 @@ func TestScanTextFileWithContext(t *testing.T) {
 	}
 
 	// test with 1 line of context
-	matches := scanTextFile(reader, pattern, "test.txt", 1)
+	matches, err := scanTextFile(reader, pattern, "test.txt", 1)
+	if err != nil {
+		t.Fatalf("Unexpected scan error: %v", err)
+	}
 
 	if len(matches) != 1 {
 		t.Fatalf("Expected 1 match, got %d", len(matches))
@@ -95,7 +101,10 @@ func TestScanHTMLFileWithPool(t *testing.T) {
 
 	// test without context
 	ctx := context.Background()
-	matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+	matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+	if err != nil {
+		t.Fatalf("Unexpected scan error: %v", err)
+	}
 
 	// should find 3 matches (paragraph, div, and span)
 	expectedMatches := 3
@@ -130,7 +139,10 @@ func TestScanHTMLFileWithContext(t *testing.T) {
 
 	// test with 1 line of context
 	ctx := context.Background()
-	matches := scanHTMLFile(ctx, reader, pattern, "test.html", 1)
+	matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 1)
+	if err != nil {
+		t.Fatalf("Unexpected scan error: %v", err)
+	}
 
 	if len(matches) != 1 {
 		t.Fatalf("Expected 1 match, got %d", len(matches))
@@ -385,14 +397,18 @@ func (r *dataThenErrorReader) Read(p []byte) (int, error) {
 	return copy(p, r.data), nil
 }
 
-// TestScanTextFileErrors verifies that a read error keeps the matches found before it.
+// TestScanTextFileErrors verifies that a read error fails the scan instead of returning partial matches, which
+// would look like complete results.
 func TestScanTextFileErrors(t *testing.T) {
 	pattern := regexp.MustCompile("test")
 
 	for _, contextLines := range []int{0, 1} {
 		t.Run(fmt.Sprintf("NoDataContext%d", contextLines), func(t *testing.T) {
-			matches := scanTextFile(&errorReader{}, pattern, "test.txt", contextLines)
+			matches, err := scanTextFile(&errorReader{}, pattern, "test.txt", contextLines)
 
+			if err == nil {
+				t.Fatal("Expected an error when nothing could be read")
+			}
 			if len(matches) != 0 {
 				t.Errorf("Expected no matches when nothing could be read, got %v", matches)
 			}
@@ -401,10 +417,13 @@ func TestScanTextFileErrors(t *testing.T) {
 		t.Run(fmt.Sprintf("MatchesBeforeErrorContext%d", contextLines), func(t *testing.T) {
 			reader := &dataThenErrorReader{data: "first test line\nsecond line\n"}
 
-			matches := scanTextFile(reader, pattern, "test.txt", contextLines)
+			matches, err := scanTextFile(reader, pattern, "test.txt", contextLines)
 
-			if len(matches) != 1 || !strings.Contains(matches[0].Line, "first test line") {
-				t.Errorf("Expected the match before the read error to be kept, got %+v", matches)
+			if err == nil {
+				t.Fatal("Expected the read error to be returned")
+			}
+			if len(matches) != 0 {
+				t.Errorf("Expected no partial matches after a read error, got %+v", matches)
 			}
 		})
 	}
@@ -429,11 +448,28 @@ func TestScanHTMLFileErrors(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		matches := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
+		matches, err := scanHTMLFile(ctx, reader, pattern, "test.html", 0)
 
-		// should return nil when context is cancelled
+		// the cancelled context must be returned as an error, not as "no matches"
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("Expected context.Canceled, got %v", err)
+		}
 		if matches != nil {
 			t.Errorf("Expected nil matches on cancelled context, got %v", matches)
+		}
+	})
+
+	// a read error mid-stream must be returned, not swallowed into partial matches
+	t.Run("ReadError", func(t *testing.T) {
+		pattern := regexp.MustCompile("content")
+
+		matches, err := scanHTMLFile(context.Background(), &errorReader{}, pattern, "test.html", 0)
+
+		if err == nil {
+			t.Fatal("Expected the read error to be returned")
+		}
+		if len(matches) != 0 {
+			t.Errorf("Expected no partial matches, got %+v", matches)
 		}
 	})
 
@@ -444,8 +480,11 @@ func TestScanHTMLFileErrors(t *testing.T) {
 		reader := strings.NewReader(malformedHTML)
 		pattern, _ := regexp.Compile("paragraph")
 
-		matches := scanHTMLFile(context.Background(), reader, pattern, "test.html", 0)
-
+		matches, err := scanHTMLFile(context.Background(), reader, pattern, "test.html", 0)
+		// the html tokenizer is lenient about unclosed tags, so malformed HTML is not an error
+		if err != nil {
+			t.Fatalf("Unexpected error for malformed HTML: %v", err)
+		}
 		// should handle malformed HTML gracefully and still find matches
 		if len(matches) == 0 {
 			t.Error("Expected to handle malformed HTML and find matches")

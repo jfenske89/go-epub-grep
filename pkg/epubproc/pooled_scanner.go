@@ -20,9 +20,10 @@ func newPooledScanner(r io.Reader) *pooledScanner {
 		buffer:  make([]byte, 0, 16*1024), // pre-allocate 16KB buffer (larger for better performance)
 	}
 
-	// use the pre-allocated buffer for token storage to reduce allocations
-	// with an increased max token size of 256KB to handle larger lines in epub files
-	ps.scanner.Buffer(ps.buffer, 256*1024)
+	// The max token size matches the per-entry content limit, so a line is never cut off before the entry
+	// itself is over the limit. The limitedReader reports that case as errEntryTooLarge, and the scan
+	// functions return it as an error instead of returning partial matches.
+	ps.scanner.Buffer(ps.buffer, int(limits.content))
 	return ps
 }
 
@@ -31,7 +32,7 @@ func (ps *pooledScanner) reset(r io.Reader) {
 	ps.scanner = bufio.NewScanner(r)
 
 	// reuse the buffer - this avoids allocations for most text files
-	ps.scanner.Buffer(ps.buffer[:0], 256*1024)
+	ps.scanner.Buffer(ps.buffer[:0], int(limits.content))
 }
 
 // release drops the reference to the last reader and returns the scanner to the pool. Without this, an idle

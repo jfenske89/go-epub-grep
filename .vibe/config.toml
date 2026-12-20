@@ -1,0 +1,28 @@
+[tools.bash]
+allowlist_extra = [
+  "task",
+  "go test",
+  "go vet",
+  "go build",
+  "go list",
+  "go doc",
+  "go env",
+  "go version",
+  "gofumpt",
+  "golangci-lint run",
+  "golangci-lint version",
+  "govulncheck",
+  "command -v",
+  "git status",
+  "git diff",
+  "git log",
+  "git show",
+  "git branch --show-current",
+]
+denylist = [
+  "git push --force",
+  "git push -f",
+  "git commit --no-verify",
+  "git push --no-verify",
+  "git reset --hard",
+]

@@ -53,13 +53,13 @@ func TestPooledScannerReset(t *testing.T) {
 // TestPooledScannerResetKeepsNoOldState verifies that a reset scanner shows nothing from its previous reader,
 // including an error left by that reader.
 func TestPooledScannerResetKeepsNoOldState(t *testing.T) {
-	// a line longer than the 256 KB token limit leaves the scanner in an error state
-	ps := newPooledScanner(strings.NewReader(strings.Repeat("x", 300*1024)))
+	// a read error leaves the scanner in an error state
+	ps := newPooledScanner(&errorReader{})
 	if ps.scanner.Scan() {
-		t.Fatal("Expected the oversized line to stop the scan")
+		t.Fatal("Expected the read error to stop the scan")
 	}
 	if ps.scanner.Err() == nil {
-		t.Fatal("Expected an error for the oversized line")
+		t.Fatal("Expected an error for the failing reader")
 	}
 
 	ps.reset(strings.NewReader("alpha\nbeta"))
@@ -83,9 +83,15 @@ func TestScanTextFileAfterFailedScan(t *testing.T) {
 	pattern := regexp.MustCompile("beta")
 
 	for range 20 {
-		_ = scanTextFile(strings.NewReader(strings.Repeat("x", 300*1024)), pattern, "huge.txt", 0)
+		_, err := scanTextFile(&errorReader{}, pattern, "huge.txt", 0)
+		if err == nil {
+			t.Fatal("Expected the failing scan to return an error")
+		}
 
-		matches := scanTextFile(strings.NewReader("alpha\nbeta\ngamma"), pattern, "small.txt", 0)
+		matches, err := scanTextFile(strings.NewReader("alpha\nbeta\ngamma"), pattern, "small.txt", 0)
+		if err != nil {
+			t.Fatalf("Unexpected scan error: %v", err)
+		}
 
 		if len(matches) != 1 || matches[0].Line != "beta" || matches[0].FileName != "small.txt" {
 			t.Fatalf("Expected one match for 'beta' in small.txt, got %+v", matches)
